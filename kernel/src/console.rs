@@ -51,6 +51,10 @@ impl Console {
 
     pub fn write(&mut self, bytes: &[u8]) {
         for &b in bytes {
+            if b == 0x0c {
+                self.history.clear();
+                continue;
+            }
             self.history.write(b);
         }
     }
@@ -74,6 +78,9 @@ impl Console {
 
     fn draw_char(fb: &Framebuffer, x: usize, y: usize, c: u8) {
         let char_offset = c as usize * CHAR_SIZE;
+        if char_offset > FONT_ATLAS.len() {
+            return;
+        }
         let char_pixels = &FONT_ATLAS[char_offset..][..CHAR_SIZE];
 
         for (pixel_y, row) in char_pixels.chunks_exact(CHAR_WIDTH).enumerate() {
