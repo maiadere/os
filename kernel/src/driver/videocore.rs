@@ -217,6 +217,7 @@ pub mod framebuffer {
     };
 
     use gcapi::FramebufferBuffer;
+    use memory::mmu::PAGE_SIZE;
 
     pub static mut FRAMEBUFFER: Option<Framebuffer> = None;
 
@@ -289,7 +290,7 @@ pub mod framebuffer {
                 PropertyTag::new(SET_VIRTUAL_OFFSET, (0u32, 0u32)),
                 PropertyTag::new(SET_DEPTH, depth),
                 PropertyTag::new(SET_PIXEL_ORDER, order),
-                PropertyTag::new(ALLOCATE_BUFFER, (4096u32, 0u32)),
+                PropertyTag::new(ALLOCATE_BUFFER, (PAGE_SIZE as u32, 0u32)),
                 PropertyTag::new(GET_PITCH, 0u32),
             ))
             .ok_or("failed to send a mailbox")?;
