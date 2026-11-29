@@ -216,6 +216,24 @@ pub mod framebuffer {
         },
     };
 
+    pub static mut FRAMEBUFFER: Option<Framebuffer> = None;
+
+    pub fn init(
+        width: u32,
+        height: u32,
+        depth: u32,
+        order: u32,
+    ) -> Result<Framebuffer, &'static str> {
+        let fb = Framebuffer::init(1024, 600, 32, 1)?;
+        fb.map_in_userspace();
+        unsafe { FRAMEBUFFER = Some(fb.clone()) };
+        Ok(fb)
+    }
+
+    pub fn get() -> Option<Framebuffer> {
+        unsafe { (&mut *&raw mut FRAMEBUFFER).clone() }
+    }
+
     #[derive(Debug, Clone, Copy)]
     pub struct Color {
         r: f32,
@@ -304,7 +322,8 @@ pub mod framebuffer {
         }
 
         pub fn map_in_userspace(&self) -> Result<(), &'static str> {
-            let page_count = (self.size as u64 + memory::mmu::PAGE_SIZE - 1) / memory::mmu::PAGE_SIZE;
+            let page_count =
+                (self.size as u64 + memory::mmu::PAGE_SIZE - 1) / memory::mmu::PAGE_SIZE;
             unsafe {
                 memory::mmu::map_address_range(
                     memory::mmu::USER_MEMORY,

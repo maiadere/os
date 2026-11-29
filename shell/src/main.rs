@@ -158,6 +158,9 @@ fn select(rows: &mut Vec<Row, MAX_ROWS>, at: usize) {
 /// prints the list, marking the selected row
 /// the only thing here that draws, so graphics later means changing this and nothing else
 fn render(rows: &Vec<Row, MAX_ROWS>, selected: usize) {
+    for _ in 0..100 {
+        gcapi::print("\n");
+    }
     gcapi::print("\n--- filesystem ---\n");
 
     if rows.is_empty() {
@@ -180,6 +183,8 @@ fn render(rows: &Vec<Row, MAX_ROWS>, selected: usize) {
         let _ = line.push('\n');
         gcapi::print(&line);
     }
+
+    gcapi::render_console();
 }
 
 fn delay_ms(ms: u64) {
@@ -242,14 +247,12 @@ fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
 #[unsafe(no_mangle)]
 fn main() {
     // the rows live here rather than in a static, as a program's bss is not zeroed for it
-    // let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
-    // browse(&mut rows);
+    let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
+    browse(&mut rows);
 
-    gcapi::print("hello\n");
-
-    for i in 0..10000 {
-        unsafe { ((0x400000 + i * 10) as *mut u8).write(255) };
-    }
+    // for i in 0..10000 {
+    //     unsafe { ((0x400000 + i * 10) as *mut u8).write(255) };
+    // }
 }
 
 #[panic_handler]

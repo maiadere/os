@@ -9,7 +9,9 @@ use heapless::CString;
 use heapless::String;
 use heapless::{Vec, format};
 
+use crate::console;
 use crate::driver::uart0;
+use crate::driver::videocore;
 use crate::fat32;
 use crate::log;
 use crate::userspace;
@@ -68,6 +70,7 @@ const SYS_DUMP_REGISTERS: u64 = 3;
 const SYS_READ_BUTTONS: u64 = 4;
 const SYS_LOAD_PROGRAM: u64 = 5;
 const SYS_LIST_DIR: u64 = 6;
+const SYS_RENDER_CONSOLE: u64 = 7;
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut SavedRegisters) {
@@ -87,6 +90,7 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
             SYS_READ_BUTTONS => return sys_read_buttons(regs),
             SYS_LOAD_PROGRAM => return sys_load_program_from_path(regs),
             SYS_LIST_DIR => return sys_list_dir(regs),
+            SYS_RENDER_CONSOLE => return sys_render_console(regs),
             _ => {
                 log!(100; "svc called with unsupported value, exiting process\n");
             }
@@ -152,7 +156,6 @@ fn sys_load_program_from_path(regs: &mut SavedRegisters) {
 
 // returned in x0 when a directory could not be listed
 const LIST_DIR_ERROR: u64 = u64::MAX;
-
 
 fn userspace_range_ok(addr: usize, len: usize) -> bool {
     let Some(end) = addr.checked_add(len) else {
@@ -350,6 +353,16 @@ fn sys_read_buttons(regs: &mut SavedRegisters) {
         }
     }
     regs.x0 = pressed;
+}
+
+/// render_console:
+/// renders console's text to the framebuffer
+fn sys_render_console(regs: &mut SavedRegisters) {
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized");
+        return;
+    };
+    console::render(&fb);
 }
 
 #[unsafe(no_mangle)]

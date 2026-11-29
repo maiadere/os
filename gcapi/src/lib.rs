@@ -106,6 +106,11 @@ pub fn list_dir(path: &str, out: &mut [DirEntryRecord]) -> Result<usize, ()> {
     }
 }
 
+/// renders console's text to the framebuffer
+pub fn render_console() {
+    unsafe { asm!("svc #7", options(nostack, nomem, preserves_flags)) };
+}
+
 unsafe extern "C" {
     static mut __bss_start: u8;
     static mut __bss_end: u8;

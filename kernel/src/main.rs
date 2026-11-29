@@ -21,11 +21,14 @@ use crate::{
     driver::{
         sd_spi::{self, parse_mbr},
         spi,
-        videocore::mailbox::{
-            PropertyTag, mailbox_property_send,
-            property::{
-                GET_ARM_MEMORY, GET_BOARD_MAC_ADDRESS, GET_BOARD_MODEL, GET_BOARD_SERIAL,
-                GET_CLOCK_RATE_MEASURED, GET_VC_MEMORY,
+        videocore::{
+            framebuffer,
+            mailbox::{
+                PropertyTag, mailbox_property_send,
+                property::{
+                    GET_ARM_MEMORY, GET_BOARD_MAC_ADDRESS, GET_BOARD_MODEL, GET_BOARD_SERIAL,
+                    GET_CLOCK_RATE_MEASURED, GET_VC_MEMORY,
+                },
             },
         },
     },
@@ -40,8 +43,7 @@ fn kernel_main() -> ! {
         memory::mmu::post_boot_mappings();
     }
 
-    let fb = Framebuffer::init(1024, 600, 32, 1).unwrap();
-    fb.map_in_userspace();
+    let fb = framebuffer::init(1024, 600, 32, 1).unwrap();
 
     // at this point the exceptions, uart printing and virtual memory are set up
     log!(100; "Running kernel_main at address {:p}\n", kernel_main as *const ());
