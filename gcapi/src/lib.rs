@@ -33,13 +33,29 @@ impl DirEntryRecord {
 #[derive(Debug, Clone, Default)]
 #[repr(C)]
 pub struct Framebuffer {
-    pub addr: u32,
+    pub addr: (u32, u32),
     pub size: u32,
     pub pitch: u32,
     pub width: u32,
     pub height: u32,
     pub depth: u32,
     pub order: u32,
+}
+
+/// Part of the framebuffer used for double buffering
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FramebufferBuffer {
+    Top,
+    Bottom,
+}
+
+impl FramebufferBuffer {
+    pub fn swap(&mut self) {
+        *self = match self {
+            FramebufferBuffer::Top => FramebufferBuffer::Bottom,
+            FramebufferBuffer::Bottom => FramebufferBuffer::Top,
+        }
+    }
 }
 
 /// ends the program, never returns
@@ -119,8 +135,18 @@ pub fn list_dir(path: &str, out: &mut [DirEntryRecord]) -> Result<usize, ()> {
 }
 
 /// renders console's text to the framebuffer
-pub fn render_console() {
-    unsafe { asm!("svc #7", options(nostack, nomem, preserves_flags)) };
+pub fn render_console(buffer: FramebufferBuffer) {
+    let index = match buffer {
+        FramebufferBuffer::Top => 0,
+        FramebufferBuffer::Bottom => 1,
+    };
+    unsafe {
+        asm!(
+            "svc #7",
+            in("x0") index,
+            options(nostack, nomem, preserves_flags)
+        )
+    };
 }
 
 /// returns the framebuffer
@@ -136,6 +162,24 @@ pub fn get_framebuffer() -> Option<Framebuffer> {
         )
     };
     if res == 0 { Some(fb) } else { None }
+}
+
+/// shows selected buffer
+pub fn show_buffer(buffer: FramebufferBuffer) -> Result<(), ()> {
+    let res: u64;
+    let index = match buffer {
+        FramebufferBuffer::Top => 0,
+        FramebufferBuffer::Bottom => 1,
+    };
+    unsafe {
+        asm!(
+            "svc #9",
+            in("x0") index,
+            lateout("x0") res,
+            options(nostack, nomem, preserves_flags)
+        )
+    };
+    if res == 0 { Ok(()) } else { Err(()) }
 }
 
 unsafe extern "C" {

@@ -72,6 +72,7 @@ const SYS_LOAD_PROGRAM: u64 = 5;
 const SYS_LIST_DIR: u64 = 6;
 const SYS_RENDER_CONSOLE: u64 = 7;
 const SYS_GET_FRAMEBUFFER: u64 = 8;
+const SYS_SHOW_BUFFER: u64 = 9;
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut SavedRegisters) {
@@ -93,6 +94,7 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
             SYS_LIST_DIR => return sys_list_dir(regs),
             SYS_RENDER_CONSOLE => return sys_render_console(regs),
             SYS_GET_FRAMEBUFFER => return sys_get_framebuffer(regs),
+            SYS_SHOW_BUFFER => return sys_show_buffer(regs),
             _ => {
                 log!(100; "svc called with unsupported value, exiting process\n");
             }
@@ -358,13 +360,22 @@ fn sys_read_buttons(regs: &mut SavedRegisters) {
 }
 
 /// render_console:
+/// x0: buffer index
 /// renders console's text to the framebuffer
 fn sys_render_console(regs: &mut SavedRegisters) {
     let Some(fb) = videocore::framebuffer::get() else {
         log!(100; "framebuffer is not initialized\n");
         return;
     };
-    console::render(&fb);
+    let buffer = match regs.x0 {
+        0 => gcapi::FramebufferBuffer::Top,
+        1 => gcapi::FramebufferBuffer::Bottom,
+        _ => {
+            log!(100; "invalid buffer index\n");
+            return;
+        }
+    };
+    console::render(&fb, buffer);
 }
 
 /// get_framebuffer:
@@ -390,12 +401,15 @@ fn sys_get_framebuffer(regs: &mut SavedRegisters) {
         return;
     };
 
+    let top_addr = memory::mmu::USER_FRAMEBUFFER_ADDR as u32;
+    let bottom_addr = top_addr + fb.phys_res.1 * fb.pitch;
+
     let fb = gcapi::Framebuffer {
-        addr: memory::mmu::USER_FRAMEBUFFER_ADDR as u32,
+        addr: (top_addr, bottom_addr),
         size: fb.size,
         pitch: fb.pitch,
-        width: fb.virt_res.0,
-        height: fb.virt_res.1,
+        width: fb.phys_res.0,
+        height: fb.phys_res.1,
         depth: fb.depth,
         order: fb.order,
     };
@@ -404,6 +418,30 @@ fn sys_get_framebuffer(regs: &mut SavedRegisters) {
         ptr::with_exposed_provenance_mut::<gcapi::Framebuffer>(addr).write_unaligned(fb);
     }
     regs.x0 = 0;
+}
+
+/// show_buffer:
+/// x0: buffer index
+/// changes framebuffer's virtual offset to show selected buffer
+/// returns 0 on success, otherwise it returns non zero value
+fn sys_show_buffer(regs: &mut SavedRegisters) {
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized\n");
+        return;
+    };
+    let buffer = match regs.x0 {
+        0 => gcapi::FramebufferBuffer::Top,
+        1 => gcapi::FramebufferBuffer::Bottom,
+        _ => {
+            log!(100; "invalid buffer index\n");
+            regs.x0 = 1;
+            return;
+        }
+    };
+    match fb.show_buffer(buffer) {
+        Ok(_) => regs.x0 = 0,
+        Err(_) => regs.x0 = 2,
+    }
 }
 
 #[unsafe(no_mangle)]

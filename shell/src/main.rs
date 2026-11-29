@@ -7,7 +7,7 @@
 #![no_std]
 #![no_main]
 
-use gcapi::DirEntryRecord;
+use gcapi::{DirEntryRecord, FramebufferBuffer, get_framebuffer, show_buffer};
 use heapless::{String, Vec, format};
 
 // how many entries the browser can show at once
@@ -157,7 +157,7 @@ fn select(rows: &mut Vec<Row, MAX_ROWS>, at: usize) {
 
 /// prints the list, marking the selected row
 /// the only thing here that draws, so graphics later means changing this and nothing else
-fn render(rows: &Vec<Row, MAX_ROWS>, selected: usize) {
+fn render(rows: &Vec<Row, MAX_ROWS>, selected: usize, buffer: &mut FramebufferBuffer) {
     gcapi::print("\x0c--- filesystem ---\n");
 
     if rows.is_empty() {
@@ -181,7 +181,9 @@ fn render(rows: &Vec<Row, MAX_ROWS>, selected: usize) {
         gcapi::print(&line);
     }
 
-    gcapi::render_console();
+    gcapi::render_console(*buffer);
+    gcapi::show_buffer(*buffer);
+    buffer.swap();
 }
 
 fn delay_ms(ms: u64) {
@@ -190,7 +192,7 @@ fn delay_ms(ms: u64) {
 }
 
 /// lists the root directory and hands it to the buttons
-fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
+fn browse(rows: &mut Vec<Row, MAX_ROWS>, buffer: &mut FramebufferBuffer) {
     let mut selected = 0usize;
 
     // "/" and "" both name the root, "." does not: a fat32 root has no "." entry
@@ -198,7 +200,7 @@ fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
         gcapi::print("could not list the root directory\n");
         return;
     }
-    render(rows, selected);
+    render(rows, selected, buffer);
 
     // the syscall reports which buttons are held, so acting on the level would repeat for as
     // long as a button is down. only the bits that went from released to pressed count
@@ -237,15 +239,38 @@ fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
             selected = rows.len().saturating_sub(1);
         }
 
-        render(rows, selected);
+        render(rows, selected, buffer);
     }
 }
 
 #[unsafe(no_mangle)]
 fn main() {
+    let fb = get_framebuffer().unwrap();
+    gcapi::print(heapless::format!(1000; "{:?}\n", fb).unwrap().as_str());
+
+    let mut buffer = FramebufferBuffer::Bottom;
+
+    for color in [0x00_00_00_ff, 0x00_00_ff_00, 0x00_ff_00_00] {
+        for y in 0..fb.height {
+            for x in 0..fb.width {
+                let p = match buffer {
+                    FramebufferBuffer::Top => fb.addr.0,
+                    FramebufferBuffer::Bottom => fb.addr.1,
+                };
+                let p = p + y * fb.pitch + x * (fb.depth / 8);
+                let p = core::ptr::with_exposed_provenance_mut::<u32>(p as usize);
+                unsafe { p.write(color) };
+            }
+        }
+
+        show_buffer(buffer);
+        buffer.swap();
+        delay_ms(1000);
+    }
+
     // the rows live here rather than in a static, as a program's bss is not zeroed for it
     let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
-    browse(&mut rows);
+    browse(&mut rows, &mut buffer);
 }
 
 #[panic_handler]

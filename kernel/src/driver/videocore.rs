@@ -216,6 +216,8 @@ pub mod framebuffer {
         },
     };
 
+    use gcapi::FramebufferBuffer;
+
     pub static mut FRAMEBUFFER: Option<Framebuffer> = None;
 
     pub fn init(
@@ -283,7 +285,7 @@ pub mod framebuffer {
         ) -> Result<Framebuffer, &'static str> {
             let (phys_res, virt_res, _, depth, order, buffer, pitch) = mailbox_property_send((
                 PropertyTag::new(SET_PHYSICAL_RESOLUTION, (width, height)),
-                PropertyTag::new(SET_VIRTUAL_RESOLUTION, (width, height)),
+                PropertyTag::new(SET_VIRTUAL_RESOLUTION, (width, height * 2)),
                 PropertyTag::new(SET_VIRTUAL_OFFSET, (0u32, 0u32)),
                 PropertyTag::new(SET_DEPTH, depth),
                 PropertyTag::new(SET_PIXEL_ORDER, order),
@@ -337,7 +339,29 @@ pub mod framebuffer {
             Ok(())
         }
 
-        pub fn set_pixel(&self, x: u32, y: u32, color: Color) -> Result<(), &'static str> {
+        pub fn show_buffer(&self, buffer: FramebufferBuffer) -> Result<(), &'static str> {
+            let offset = match buffer {
+                FramebufferBuffer::Top => 0,
+                FramebufferBuffer::Bottom => self.phys_res.1,
+            };
+
+            let _ = mailbox_property_send((PropertyTag::new(SET_VIRTUAL_OFFSET, (0u32, offset)),))
+                .ok_or("failed to send a mailbox")?;
+
+            Ok(())
+        }
+
+        pub fn set_pixel(
+            &self,
+            x: u32,
+            mut y: u32,
+            color: Color,
+            buffer: FramebufferBuffer,
+        ) -> Result<(), &'static str> {
+            if buffer == FramebufferBuffer::Bottom {
+                y += self.phys_res.1;
+            }
+
             let offset = y * self.pitch + x * (self.depth / 8);
             if offset >= self.size {
                 return Err("pixel out of range");
@@ -360,9 +384,13 @@ pub mod framebuffer {
             }
         }
 
-        pub fn fill(&self, color: Color) -> Result<(), &'static str> {
-            for y in 0..self.virt_res.1 {
-                for x in 0..self.virt_res.0 {
+        pub fn fill(&self, color: Color, buffer: FramebufferBuffer) -> Result<(), &'static str> {
+            for y in 0..self.phys_res.1 {
+                for x in 0..self.phys_res.0 {
+                    let y = match buffer {
+                        FramebufferBuffer::Top => y,
+                        FramebufferBuffer::Bottom => y + self.phys_res.1,
+                    };
                     self.set_pixel_unchecked(x, y, color)?;
                 }
             }

@@ -5,6 +5,8 @@ use crate::driver::{
     videocore::framebuffer::{Color, Framebuffer},
 };
 
+use gcapi::FramebufferBuffer;
+
 pub static mut CONSOLE: Console = Console {
     history: HistoryBuf::new(),
 };
@@ -37,9 +39,9 @@ macro_rules! log {
     }};
 }
 
-pub fn render(fb: &Framebuffer) {
+pub fn render(fb: &Framebuffer, buffer: FramebufferBuffer) {
     let console = unsafe { &mut *&raw mut crate::console::CONSOLE };
-    console.render(fb);
+    console.render(fb, buffer);
 }
 
 impl Console {
@@ -59,24 +61,24 @@ impl Console {
         }
     }
 
-    pub fn render(&self, fb: &Framebuffer) {
+    pub fn render(&self, fb: &Framebuffer, buffer: FramebufferBuffer) {
         let max_line_chars: usize = fb.virt_res.0 as usize / CHAR_WIDTH;
         let max_lines: usize = fb.virt_res.1 as usize / CHAR_HEIGHT;
 
         let lines = self.render_lines(max_line_chars, max_lines);
 
-        fb.fill(Color::new(0.0, 0.0, 0.0));
+        fb.fill(Color::new(0.0, 0.0, 0.0), buffer);
 
         for (row, line) in lines.iter().rev().enumerate() {
             for (col, &c) in line.iter().enumerate() {
                 let x = CHAR_WIDTH * col;
                 let y = CHAR_HEIGHT * row;
-                Self::draw_char(fb, x, y, c);
+                Self::draw_char(fb, x, y, c, buffer);
             }
         }
     }
 
-    fn draw_char(fb: &Framebuffer, x: usize, y: usize, c: u8) {
+    fn draw_char(fb: &Framebuffer, x: usize, y: usize, c: u8, buffer: FramebufferBuffer) {
         let char_offset = c as usize * CHAR_SIZE;
         if char_offset > FONT_ATLAS.len() {
             return;
@@ -89,7 +91,7 @@ impl Console {
                 let y = (pixel_y + y) as u32;
                 let p = pixel as f32 / 255.0;
                 let color = Color::new(p, p, p);
-                fb.set_pixel(x, y, color);
+                fb.set_pixel(x, y, color, buffer);
             }
         }
     }

@@ -81,6 +81,8 @@ fn kernel_main() -> ! {
         .value;
     log!(100; "Measured clock rate: {:.2}GHz\n\n", clock_rate.1 as f64 / 1e9);
 
+    log!(1000; "Framebuffer: {:?}\n", fb);
+
     unsafe { spi::initialize_spi0() };
     unsafe { sd_spi::initalize_sd_spi().unwrap() };
     let start = find_partition_start().unwrap();
