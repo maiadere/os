@@ -1,13 +1,16 @@
 use heapless::{HistoryBuf, Vec};
 
-use crate::driver::videocore::framebuffer::{Color, Framebuffer};
+use crate::driver::{
+    uart0,
+    videocore::framebuffer::{Color, Framebuffer},
+};
 
 pub static mut CONSOLE: Console = Console {
     history: HistoryBuf::new(),
 };
 
 pub struct Console {
-    history: HistoryBuf<u8, 4096>,
+    history: HistoryBuf<u8, MAX_HISTORY>,
 }
 
 const FONT_ATLAS: &[u8] = include_bytes!("../assets/ubuntu_sans_mono");
@@ -17,6 +20,7 @@ const CHAR_SIZE: usize = CHAR_WIDTH * CHAR_HEIGHT;
 
 const MAX_LINE_CHARS: usize = 128;
 const MAX_LINES: usize = 32;
+const MAX_HISTORY: usize = 4096;
 
 #[macro_export]
 macro_rules! log {
@@ -92,7 +96,9 @@ impl Console {
         let mut lines: Vec<Vec<u8, MAX_LINE_CHARS>, MAX_LINES> = Vec::new();
         lines.push(Vec::new());
 
-        for raw_line in self.history.split(|&b| b == b'\n').rev().take(max_lines) {
+        let mut history: Vec<u8, MAX_HISTORY> = self.history.oldest_ordered().cloned().collect();
+
+        for raw_line in history.split(|&b| b == b'\n').rev().take(max_lines) {
             for line in raw_line.chunks(max_line_chars).rev() {
                 if lines.push(line.iter().copied().collect()).is_err() {
                     return lines;
