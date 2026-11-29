@@ -242,8 +242,14 @@ fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
 #[unsafe(no_mangle)]
 fn main() {
     // the rows live here rather than in a static, as a program's bss is not zeroed for it
-    let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
-    browse(&mut rows);
+    // let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
+    // browse(&mut rows);
+
+    gcapi::print("hello\n");
+
+    for i in 0..10000 {
+        unsafe { ((0x400000 + i * 10) as *mut u8).write(255) };
+    }
 }
 
 #[panic_handler]

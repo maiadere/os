@@ -35,7 +35,7 @@ const UPPER_31_BITS: u64 = 0xfffffffe00000000;
 const LOWER_33_BITS: u64 = 0x1FFFFFFFF;
 
 // size of a single translation granule in bytes
-const PAGE_SIZE: u64 = 0x1_0000;
+pub const PAGE_SIZE: u64 = 0x1_0000;
 
 /// sets up registers controlling address translations
 /// safety: this modifies registers controlling the mmu, all bets are off
@@ -75,7 +75,7 @@ pub fn virtual_addr_to_tt_offsets(virtual_address: u64) -> (u64, u64, u64) {
 /// for selecting whether the write to the translation tables is done
 /// via their physical address or their upper half mapping
 #[derive(Debug, Eq, PartialEq)]
-enum TT_access {
+pub enum TT_access {
     Identity,
     UpperHalf,
 }
@@ -84,7 +84,7 @@ enum TT_access {
 /// to map a range of virtual addresses to a range of physical addresses
 /// safety: this modifies the way addresses are translated, all bets are off
 /// all addresses should be aligned to 64 KiB (i. e. 0x1_0000 bytes)
-unsafe fn map_address_range(
+pub unsafe fn map_address_range(
     virtual_address_start: u64,
     physical_address_start: u64,
     num_pages: u64,

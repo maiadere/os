@@ -303,6 +303,21 @@ pub mod framebuffer {
             Ok(fb)
         }
 
+        pub fn map_in_userspace(&self) -> Result<(), &'static str> {
+            let page_count = (self.size as u64 + memory::mmu::PAGE_SIZE - 1) / memory::mmu::PAGE_SIZE;
+            unsafe {
+                memory::mmu::map_address_range(
+                    memory::mmu::USER_MEMORY,
+                    self.addr as u64,
+                    page_count,
+                    memory::mmu::MemoryAttribute::Device,
+                    memory::mmu::TT_access::UpperHalf,
+                    true,
+                );
+            }
+            Ok(())
+        }
+
         pub fn set_pixel(&self, x: u32, y: u32, color: Color) -> Result<(), &'static str> {
             let offset = y * self.pitch + x * (self.depth / 8);
             if offset >= self.size {
