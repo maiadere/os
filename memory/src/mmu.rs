@@ -257,6 +257,9 @@ const KERNEL_MEMORY: u64 = KERNEL_PAGE_COUNT * PAGE_SIZE;
 const USER_PAGE_COUNT: u64 = 64;
 pub const USER_MEMORY: u64 = USER_PAGE_COUNT * PAGE_SIZE;
 
+// framebuffer in userspace is mapped at the very end of userspace memory
+pub const USER_FRAMEBUFFER_ADDR: u64 = USER_MEMORY;
+
 pub unsafe fn create_initial_mappings() {
     unsafe {
         populate_l2_tables();

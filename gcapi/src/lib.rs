@@ -30,6 +30,18 @@ impl DirEntryRecord {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+#[repr(C)]
+pub struct Framebuffer {
+    pub addr: u32,
+    pub size: u32,
+    pub pitch: u32,
+    pub width: u32,
+    pub height: u32,
+    pub depth: u32,
+    pub order: u32,
+}
+
 /// ends the program, never returns
 pub fn exit() -> ! {
     unsafe { asm!("svc #0", options(noreturn, nostack)) }
@@ -109,6 +121,21 @@ pub fn list_dir(path: &str, out: &mut [DirEntryRecord]) -> Result<usize, ()> {
 /// renders console's text to the framebuffer
 pub fn render_console() {
     unsafe { asm!("svc #7", options(nostack, nomem, preserves_flags)) };
+}
+
+/// returns the framebuffer
+pub fn get_framebuffer() -> Option<Framebuffer> {
+    let res: u64;
+    let mut fb = Framebuffer::default();
+    unsafe {
+        asm!(
+            "svc #8",
+            in("x0") &mut fb as *mut Framebuffer,
+            lateout("x0") res,
+            options(nostack, preserves_flags)
+        )
+    };
+    if res == 0 { Some(fb) } else { None }
 }
 
 unsafe extern "C" {

@@ -326,7 +326,7 @@ pub mod framebuffer {
                 (self.size as u64 + memory::mmu::PAGE_SIZE - 1) / memory::mmu::PAGE_SIZE;
             unsafe {
                 memory::mmu::map_address_range(
-                    memory::mmu::USER_MEMORY,
+                    memory::mmu::USER_FRAMEBUFFER_ADDR,
                     self.addr as u64,
                     page_count,
                     memory::mmu::MemoryAttribute::Device,

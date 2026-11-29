@@ -8,7 +8,7 @@
 #![no_main]
 
 use gcapi::DirEntryRecord;
-use heapless::{String, Vec};
+use heapless::{String, Vec, format};
 
 // how many entries the browser can show at once
 const MAX_ROWS: usize = 64;
@@ -247,12 +247,25 @@ fn browse(rows: &mut Vec<Row, MAX_ROWS>) {
 #[unsafe(no_mangle)]
 fn main() {
     // the rows live here rather than in a static, as a program's bss is not zeroed for it
-    let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
-    browse(&mut rows);
+    // let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
+    // browse(&mut rows);
 
     // for i in 0..10000 {
     //     unsafe { ((0x400000 + i * 10) as *mut u8).write(255) };
     // }
+
+    gcapi::print("hi\n");
+    let fb = gcapi::get_framebuffer().unwrap();
+
+    for y in 0..fb.height {
+        for x in 0..fb.width {
+            let offset = y * fb.pitch + x * (fb.depth / 8);
+            let p = fb.addr + offset;
+            unsafe { (p as *mut u32).write(0x00_00_00_ff) };
+        }
+    }
+
+    gcapi::print(format!(1000; "fb: {:?}\n", fb).unwrap().as_str());
 }
 
 #[panic_handler]

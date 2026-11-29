@@ -71,6 +71,7 @@ const SYS_READ_BUTTONS: u64 = 4;
 const SYS_LOAD_PROGRAM: u64 = 5;
 const SYS_LIST_DIR: u64 = 6;
 const SYS_RENDER_CONSOLE: u64 = 7;
+const SYS_GET_FRAMEBUFFER: u64 = 8;
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut SavedRegisters) {
@@ -91,6 +92,7 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
             SYS_LOAD_PROGRAM => return sys_load_program_from_path(regs),
             SYS_LIST_DIR => return sys_list_dir(regs),
             SYS_RENDER_CONSOLE => return sys_render_console(regs),
+            SYS_GET_FRAMEBUFFER => return sys_get_framebuffer(regs),
             _ => {
                 log!(100; "svc called with unsupported value, exiting process\n");
             }
@@ -359,10 +361,49 @@ fn sys_read_buttons(regs: &mut SavedRegisters) {
 /// renders console's text to the framebuffer
 fn sys_render_console(regs: &mut SavedRegisters) {
     let Some(fb) = videocore::framebuffer::get() else {
-        log!(100; "framebuffer is not initialized");
+        log!(100; "framebuffer is not initialized\n");
         return;
     };
     console::render(&fb);
+}
+
+/// get_framebuffer:
+/// x0: pointer to a buffer of Framebuffer
+/// writes framebuffer's data to a struct
+/// returns 0 on success, otherwise it returns non zero value and logs the error
+fn sys_get_framebuffer(regs: &mut SavedRegisters) {
+    let addr = regs.x0 as usize;
+    let count = size_of::<gcapi::Framebuffer>();
+
+    let start: *const u8 = ptr::with_exposed_provenance(addr);
+    let end: *const u8 = ptr::with_exposed_provenance(addr + count);
+
+    if !check_userspace_pointer(start) || !check_userspace_pointer(end) {
+        log!(100; "userspace provided pointers are invalid\n");
+        regs.x0 = 1;
+        return;
+    }
+
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized\n");
+        regs.x0 = 2;
+        return;
+    };
+
+    let fb = gcapi::Framebuffer {
+        addr: memory::mmu::USER_FRAMEBUFFER_ADDR as u32,
+        size: fb.size,
+        pitch: fb.pitch,
+        width: fb.virt_res.0,
+        height: fb.virt_res.1,
+        depth: fb.depth,
+        order: fb.order,
+    };
+
+    unsafe {
+        ptr::with_exposed_provenance_mut::<gcapi::Framebuffer>(addr).write_unaligned(fb);
+    }
+    regs.x0 = 0;
 }
 
 #[unsafe(no_mangle)]
