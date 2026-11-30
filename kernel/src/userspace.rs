@@ -74,7 +74,7 @@ pub enum LoadError {
 /// reads the program at 'path' off the sd card into the memory,
 /// then starts executing said program
 /// either succeeds and never returns or returns with error
-pub unsafe fn load_program_from_path(path: &str) -> Result<(), LoadError> {
+pub unsafe fn load_program_from_path(path: &str) -> Result<!, LoadError> {
     let filesystem = fat32::mounted().ok_or(LoadError::NoFilesystem)?;
     let file = filesystem.open(path).map_err(LoadError::Filesystem)?;
 

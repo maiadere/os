@@ -99,9 +99,6 @@ fn kernel_main() -> ! {
 
     unsafe {
         match userspace::load_program_from_path("/system/shell") {
-            Ok(_) => {
-                unreachable!();
-            }
             Err(_) => {
                 panic!("Failed to load shell, exitting kernel.");
             }
