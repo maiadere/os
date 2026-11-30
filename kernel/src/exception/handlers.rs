@@ -14,6 +14,7 @@ use crate::fat32;
 use crate::log;
 use crate::userspace;
 use crate::userspace::check_userspace_pointer;
+use crate::userspace::load_program_from_path;
 #[derive(Copy, Clone, Debug)]
 #[repr(C)]
 
@@ -78,9 +79,7 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
     let exception_class = ESR_EL1.read(ESR_EL1::EC);
     if exception_class == 0b010101 {
         match ESR_EL1.read(ESR_EL1::ISS) {
-            SYS_EXIT => {
-                log!(100; "svc 0 called, exiting process\n");
-            }
+            SYS_EXIT => return sys_exit(),
             SYS_PRINT => return sys_print(regs),
             SYS_GET_TIME => return sys_get_time(regs),
             SYS_DUMP_REGISTERS => return sys_dump_registers(regs),
@@ -106,6 +105,13 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
 
 // the longest path load_program accepts
 const MAX_PATH_LEN: usize = 255;
+
+fn sys_exit() -> ! {
+    log!(100; "svc 0 called, exiting process and restarting shell\n");
+    let Err(load_err) = unsafe { load_program_from_path("/system/shell") };
+    log!(200; "encountered error while relaunching shell: {:?}", load_err);
+    panic!("could not restart shell after exit")
+}
 
 // load_program:
 // takes pointer to the path in x0 and its length in x1
@@ -152,7 +158,6 @@ fn sys_load_program_from_path(regs: &mut SavedRegisters) {
 
 // returned in x0 when a directory could not be listed
 const LIST_DIR_ERROR: u64 = u64::MAX;
-
 
 fn userspace_range_ok(addr: usize, len: usize) -> bool {
     let Some(end) = addr.checked_add(len) else {
