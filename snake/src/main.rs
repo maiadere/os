@@ -262,7 +262,13 @@ impl SnakeGame {
 }
 
 fn draw_block(canvas: &Canvas, p: Cell, c: Color) {
-    canvas.fill_rect(p.0 as u32 * BLOCK_SIZE, p.1 as u32 * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE, c);
+    canvas.fill_rect(
+        p.0 as u32 * BLOCK_SIZE,
+        p.1 as u32 * BLOCK_SIZE,
+        BLOCK_SIZE,
+        BLOCK_SIZE,
+        c,
+    );
 }
 
 fn delay_ms(ms: u64) {

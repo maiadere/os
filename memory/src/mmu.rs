@@ -44,8 +44,8 @@ unsafe fn set_up_translation_control_registers() {
     // idx 0 is normal memory
     // idx 1 is device memory
     MAIR_EL1.write(
-        MAIR_EL1::Attr0_Normal_Outer::WriteBack_NonTransient_ReadWriteAlloc
-            + MAIR_EL1::Attr0_Normal_Inner::WriteBack_NonTransient_ReadWriteAlloc
+        MAIR_EL1::Attr0_Normal_Outer::WriteThrough_NonTransient_ReadWriteAlloc
+            + MAIR_EL1::Attr0_Normal_Inner::WriteThrough_NonTransient_ReadWriteAlloc
             + MAIR_EL1::Attr1_Device::nonGathering_nonReordering_noEarlyWriteAck,
     );
     //granule size and address lengths

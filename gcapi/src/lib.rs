@@ -206,8 +206,8 @@ unsafe extern "Rust" {
 #[unsafe(naked)]
 extern "C" fn _start() -> ! {
     naked_asm!(
-        "ldr x0, __bss_start",
-        "ldr x1, __bss_end",
+        "ldr x0, =__bss_start",
+        "ldr x1, =__bss_end",
         "2:",
         "cmp x0, x1",
         "beq 3f",
