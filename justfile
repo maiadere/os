@@ -13,10 +13,12 @@ kernel_bin := target_path + "/kernel.bin"
 kernel8 := target_path + "/kernel8.img"
 
 shell_elf := target_path + "/shell"
+snake_elf := target_path + "/snake"
 
 boot_rustflags := "-C link-arg=--script=boot/boot.ld"
 kernel_rustflags := "-C link-arg=--script=kernel/kernel.ld -C target-feature=+neon"
 shell_rustflags := "-C link-arg=--script=shell/shell.ld"
+snake_rustflags := "-C link-arg=--script=snake/snake.ld"
 
 default:
     just --list
@@ -26,15 +28,20 @@ build *flags:
     rust-objcopy {{boot_elf}} --strip-all -O binary {{boot_bin}}
     RUSTFLAGS="{{shell_rustflags}}" cargo rustc -p shell --release --target {{target}}
     rust-objcopy {{shell_elf}} --strip-all -O binary sd/system/shell
+    RUSTFLAGS="{{snake_rustflags}}" cargo rustc -p snake --release --target {{target}}
+    rust-objcopy {{snake_elf}} --strip-all -O binary sd/system/snake
     RUSTFLAGS="{{kernel_rustflags}}" cargo rustc -p kernel --release --target {{target}} {{flags}}
     rust-objcopy {{kernel_elf}} --strip-all -O binary {{kernel_bin}}
     cargo run -p mk-kernel8 {{boot_bin}} {{kernel_bin}} {{kernel8}}
 
-run: (build "--features qemu")
-    qemu-system-aarch64 -M raspi4b -serial mon:stdio -kernel {{kernel8}}
+[parallel]
+run: qemu-run qemu-gpio-input
 
 [parallel]
 run-wayland: qemu-wayland qemu-gpio-input
+
+qemu-run: (build "--features qemu")
+    qemu-system-aarch64 -M raspi4b -serial mon:stdio -kernel {{kernel8}} -qtest tcp:127.0.0.1:5000,server,nowait
 
 qemu-wayland: (build "--features qemu")
     GDK_BACKEND=x11 qemu-system-aarch64 -M raspi4b -display gtk -serial mon:stdio -kernel {{kernel8}} -qtest tcp:127.0.0.1:5000,server,nowait

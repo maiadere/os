@@ -216,6 +216,27 @@ pub mod framebuffer {
         },
     };
 
+    use gcapi::FramebufferBuffer;
+    use memory::mmu::PAGE_SIZE;
+
+    pub static mut FRAMEBUFFER: Option<Framebuffer> = None;
+
+    pub fn init(
+        width: u32,
+        height: u32,
+        depth: u32,
+        order: u32,
+    ) -> Result<Framebuffer, &'static str> {
+        let fb = Framebuffer::init(1024, 600, 32, 1)?;
+        fb.map_in_userspace();
+        unsafe { FRAMEBUFFER = Some(fb.clone()) };
+        Ok(fb)
+    }
+
+    pub fn get() -> Option<Framebuffer> {
+        unsafe { (&mut *&raw mut FRAMEBUFFER).clone() }
+    }
+
     #[derive(Debug, Clone, Copy)]
     pub struct Color {
         r: f32,
@@ -265,11 +286,11 @@ pub mod framebuffer {
         ) -> Result<Framebuffer, &'static str> {
             let (phys_res, virt_res, _, depth, order, buffer, pitch) = mailbox_property_send((
                 PropertyTag::new(SET_PHYSICAL_RESOLUTION, (width, height)),
-                PropertyTag::new(SET_VIRTUAL_RESOLUTION, (width, height)),
+                PropertyTag::new(SET_VIRTUAL_RESOLUTION, (width, height * 2)),
                 PropertyTag::new(SET_VIRTUAL_OFFSET, (0u32, 0u32)),
                 PropertyTag::new(SET_DEPTH, depth),
                 PropertyTag::new(SET_PIXEL_ORDER, order),
-                PropertyTag::new(ALLOCATE_BUFFER, (4096u32, 0u32)),
+                PropertyTag::new(ALLOCATE_BUFFER, (PAGE_SIZE as u32, 0u32)),
                 PropertyTag::new(GET_PITCH, 0u32),
             ))
             .ok_or("failed to send a mailbox")?;
@@ -303,7 +324,45 @@ pub mod framebuffer {
             Ok(fb)
         }
 
-        pub fn set_pixel(&self, x: u32, y: u32, color: Color) -> Result<(), &'static str> {
+        pub fn map_in_userspace(&self) -> Result<(), &'static str> {
+            let page_count =
+                (self.size as u64 + memory::mmu::PAGE_SIZE - 1) / memory::mmu::PAGE_SIZE;
+            unsafe {
+                memory::mmu::map_address_range(
+                    memory::mmu::USER_FRAMEBUFFER_ADDR,
+                    self.addr as u64,
+                    page_count,
+                    memory::mmu::MemoryAttribute::Device,
+                    memory::mmu::TT_access::UpperHalf,
+                    true,
+                );
+            }
+            Ok(())
+        }
+
+        pub fn show_buffer(&self, buffer: FramebufferBuffer) -> Result<(), &'static str> {
+            let offset = match buffer {
+                FramebufferBuffer::Top => 0,
+                FramebufferBuffer::Bottom => self.phys_res.1,
+            };
+
+            let _ = mailbox_property_send((PropertyTag::new(SET_VIRTUAL_OFFSET, (0u32, offset)),))
+                .ok_or("failed to send a mailbox")?;
+
+            Ok(())
+        }
+
+        pub fn set_pixel(
+            &self,
+            x: u32,
+            mut y: u32,
+            color: Color,
+            buffer: FramebufferBuffer,
+        ) -> Result<(), &'static str> {
+            if buffer == FramebufferBuffer::Bottom {
+                y += self.phys_res.1;
+            }
+
             let offset = y * self.pitch + x * (self.depth / 8);
             if offset >= self.size {
                 return Err("pixel out of range");
@@ -326,9 +385,13 @@ pub mod framebuffer {
             }
         }
 
-        pub fn fill(&self, color: Color) -> Result<(), &'static str> {
-            for y in 0..self.virt_res.1 {
-                for x in 0..self.virt_res.0 {
+        pub fn fill(&self, color: Color, buffer: FramebufferBuffer) -> Result<(), &'static str> {
+            for y in 0..self.phys_res.1 {
+                for x in 0..self.phys_res.0 {
+                    let y = match buffer {
+                        FramebufferBuffer::Top => y,
+                        FramebufferBuffer::Bottom => y + self.phys_res.1,
+                    };
                     self.set_pixel_unchecked(x, y, color)?;
                 }
             }

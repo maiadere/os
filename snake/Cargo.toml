@@ -1,0 +1,14 @@
+[package]
+name = "snake"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "snake"
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+gcapi = {path = "../gcapi"}
+heapless = "0.9.1"
