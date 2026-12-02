@@ -188,6 +188,7 @@ unsafe extern "C" {
 }
 
 unsafe extern "Rust" {
+    #[allow(dead_code)]
     fn main();
 }
 

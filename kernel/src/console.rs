@@ -24,17 +24,23 @@ const MAX_LINE_CHARS: usize = 128;
 const MAX_LINES: usize = 32;
 const MAX_HISTORY: usize = 4096;
 
+/// formats a message into a stack buffer of `$max` bytes and writes it to uart0 and the console
+/// a message that doesn't fit in the buffer is replaced with a notice instead of vanishing silently
 #[macro_export]
 macro_rules! log {
     ($max:expr; $($arg:tt)*) => {{
-        let console = unsafe { &mut *&raw mut crate::console::CONSOLE } ;
+        let console = unsafe { &mut *&raw mut crate::console::CONSOLE };
         match heapless::format!($max; $($arg)*) {
             Ok(b) => {
-                crate::uart0::write_str(b.as_str());
+                crate::driver::uart0::write_str(b.as_str());
                 console.write(b.as_bytes());
-                Ok(())
-            },
-            Err(e) => Err(e),
+            }
+            Err(_) => {
+                const NOTICE: &str =
+                    concat!("[log: message longer than ", stringify!($max), " bytes, dropped]\n");
+                crate::driver::uart0::write_str(NOTICE);
+                console.write(NOTICE.as_bytes());
+            }
         }
     }};
 }
@@ -67,7 +73,7 @@ impl Console {
 
         let lines = self.render_lines(max_line_chars, max_lines);
 
-        fb.fill(Color::new(0.0, 0.0, 0.0), buffer);
+        let _ = fb.fill(Color::new(0.0, 0.0, 0.0), buffer);
 
         for (row, line) in lines.iter().rev().enumerate() {
             for (col, &c) in line.iter().enumerate() {
@@ -91,7 +97,7 @@ impl Console {
                 let y = (pixel_y + y) as u32;
                 let p = pixel as f32 / 255.0;
                 let color = Color::new(p, p, p);
-                fb.set_pixel(x, y, color, buffer);
+                let _ = fb.set_pixel(x, y, color, buffer);
             }
         }
     }
@@ -103,7 +109,8 @@ impl Console {
     ) -> Vec<Vec<u8, MAX_LINE_CHARS>, MAX_LINES> {
         let max_line_chars = max_line_chars.min(MAX_LINE_CHARS);
         let mut lines: Vec<Vec<u8, MAX_LINE_CHARS>, MAX_LINES> = Vec::new();
-        lines.push(Vec::new());
+        // can't fail, the vec is still empty
+        let _ = lines.push(Vec::new());
 
         let mut history: Vec<u8, MAX_HISTORY> = self.history.oldest_ordered().cloned().collect();
 
