@@ -75,7 +75,7 @@ pub fn virtual_addr_to_tt_offsets(virtual_address: u64) -> (u64, u64, u64) {
 /// for selecting whether the write to the translation tables is done
 /// via their physical address or their upper half mapping
 #[derive(Debug, Eq, PartialEq)]
-enum TT_access {
+enum TtAccess {
     Identity,
     UpperHalf,
 }
@@ -89,7 +89,7 @@ unsafe fn map_address_range(
     physical_address_start: u64,
     num_pages: u64,
     memory_attribute: MemoryAttribute,
-    tt_access: TT_access,
+    tt_access: TtAccess,
     // whether el0 (userspace) can read and write the pages, el1 always can
     el0_access: bool,
 ) {
@@ -111,8 +111,8 @@ unsafe fn map_address_range(
         };
 
         let l3_base_addr = match tt_access {
-            TT_access::Identity => l3_base_addr,
-            TT_access::UpperHalf => l3_base_addr + UPPER_31_BITS,
+            TtAccess::Identity => l3_base_addr,
+            TtAccess::UpperHalf => l3_base_addr + UPPER_31_BITS,
         };
         let page_table_entry_addr = l3_base_addr + l2_offset * PAGE_SIZE + l3_offset * 8;
 
@@ -142,7 +142,7 @@ unsafe fn map_address_range(
 unsafe fn mark_address_range_invalid(
     virtual_address_start: u64,
     num_pages: u64,
-    tt_access: TT_access,
+    tt_access: TtAccess,
 ) {
     assert_eq!(virtual_address_start % PAGE_SIZE, 0);
 
@@ -160,8 +160,8 @@ unsafe fn mark_address_range_invalid(
         };
 
         let l3_base_addr = match tt_access {
-            TT_access::Identity => l3_base_addr,
-            TT_access::UpperHalf => l3_base_addr + UPPER_31_BITS,
+            TtAccess::Identity => l3_base_addr,
+            TtAccess::UpperHalf => l3_base_addr + UPPER_31_BITS,
         };
         let page_table_entry_addr = l3_base_addr + l2_offset * PAGE_SIZE + l3_offset * 8;
 
@@ -263,8 +263,8 @@ pub unsafe fn create_initial_mappings() {
     }
     // initalize tables to all invalid entries
     unsafe {
-        mark_address_range_invalid(0, TOTAL_PAGE_COUNT, TT_access::Identity);
-        mark_address_range_invalid(0 + UPPER_31_BITS, TOTAL_PAGE_COUNT, TT_access::Identity);
+        mark_address_range_invalid(0, TOTAL_PAGE_COUNT, TtAccess::Identity);
+        mark_address_range_invalid(0 + UPPER_31_BITS, TOTAL_PAGE_COUNT, TtAccess::Identity);
     }
     // identity mapping the kernel code and stack to maintain execution after starting the mmu
     unsafe {
@@ -273,7 +273,7 @@ pub unsafe fn create_initial_mappings() {
             0x0000,
             KERNEL_PAGE_COUNT,
             MemoryAttribute::Memory,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -285,7 +285,7 @@ pub unsafe fn create_initial_mappings() {
             0x3b40_0000,
             0x4C0,
             MemoryAttribute::Device,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -297,7 +297,7 @@ pub unsafe fn create_initial_mappings() {
             0x0000,
             KERNEL_PAGE_COUNT,
             MemoryAttribute::Memory,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -309,7 +309,7 @@ pub unsafe fn create_initial_mappings() {
             0xfc00_0000,
             0x400,
             MemoryAttribute::Device,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -321,7 +321,7 @@ pub unsafe fn create_initial_mappings() {
             EL1_L3_TRANSLATION_TABLE_BASE_ADDRESS,
             16,
             MemoryAttribute::Memory,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -331,7 +331,7 @@ pub unsafe fn create_initial_mappings() {
             EL0_L3_TRANSLATION_TABLE_BASE_ADDRESS,
             16,
             MemoryAttribute::Memory,
-            TT_access::Identity,
+            TtAccess::Identity,
             false,
         );
     }
@@ -344,7 +344,7 @@ pub unsafe fn post_boot_mappings() {
 
     //break old mapping
     unsafe {
-        mark_address_range_invalid(0x0000, KERNEL_PAGE_COUNT, TT_access::UpperHalf);
+        mark_address_range_invalid(0x0000, KERNEL_PAGE_COUNT, TtAccess::UpperHalf);
     }
     //ensure visibility of changes
     aarch64_cpu::asm::barrier::dsb(aarch64_cpu::asm::barrier::SY);
@@ -360,7 +360,7 @@ pub unsafe fn post_boot_mappings() {
             KERNEL_MEMORY,
             USER_PAGE_COUNT,
             MemoryAttribute::Memory,
-            TT_access::UpperHalf,
+            TtAccess::UpperHalf,
             true,
         )
     }

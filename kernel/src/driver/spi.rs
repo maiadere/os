@@ -1,6 +1,5 @@
 use crate::{
-    driver::{PERIPHERAL_BASE, gpio, timer},
-    log,
+    driver::{PERIPHERAL_BASE, gpio},
     mmio::{read_mmio, write_mmio},
 };
 
