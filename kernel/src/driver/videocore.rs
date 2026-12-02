@@ -333,7 +333,7 @@ pub mod framebuffer {
                     self.addr as u64,
                     page_count,
                     memory::mmu::MemoryAttribute::Device,
-                    memory::mmu::TT_access::UpperHalf,
+                    memory::mmu::TtAccess::UpperHalf,
                     true,
                 );
             }
