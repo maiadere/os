@@ -30,11 +30,14 @@ build *flags:
     rust-objcopy {{kernel_elf}} --strip-all -O binary {{kernel_bin}}
     cargo run -p mk-kernel8 {{boot_bin}} {{kernel_bin}} {{kernel8}}
 
-run: (build "--features qemu")
-    qemu-system-aarch64 -M raspi4b -serial mon:stdio -kernel {{kernel8}}
+[parallel]
+run: qemu-run qemu-gpio-input
 
 [parallel]
 run-wayland: qemu-wayland qemu-gpio-input
+
+qemu-run: (build "--features qemu")
+    qemu-system-aarch64 -M raspi4b -serial mon:stdio -kernel {{kernel8}} -qtest tcp:127.0.0.1:5000,server,nowait
 
 qemu-wayland: (build "--features qemu")
     GDK_BACKEND=x11 qemu-system-aarch64 -M raspi4b -display gtk -serial mon:stdio -kernel {{kernel8}} -qtest tcp:127.0.0.1:5000,server,nowait
