@@ -2,7 +2,7 @@ __phys_dram_start = 0xfffffffe00000000;
 __rpi_kernel_entry = 0x80000;
 __boot_code_max_size = 0x1000;
 
-ENTRY(.text._start_rust)
+ENTRY(_start_rust)
 
 SECTIONS {
     . = __phys_dram_start;

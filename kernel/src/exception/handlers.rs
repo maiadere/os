@@ -5,7 +5,6 @@ use core::ptr::slice_from_raw_parts;
 use aarch64_cpu::registers::ESR_EL1;
 use aarch64_cpu::registers::Readable;
 use gcapi::DirEntryRecord;
-use heapless::CString;
 use heapless::String;
 use heapless::{Vec, format};
 
@@ -79,7 +78,7 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
     let exception_class = ESR_EL1.read(ESR_EL1::EC);
     if exception_class == 0b010101 {
         match ESR_EL1.read(ESR_EL1::ISS) {
-            SYS_EXIT => return sys_exit(),
+            SYS_EXIT => sys_exit(),
             SYS_PRINT => return sys_print(regs),
             SYS_GET_TIME => return sys_get_time(regs),
             SYS_DUMP_REGISTERS => return sys_dump_registers(regs),
@@ -147,13 +146,9 @@ fn sys_load_program_from_path(regs: &mut SavedRegisters) {
         return;
     };
 
-    if let Err(error) = unsafe { userspace::load_program_from_path(path) } {
-        log!(300; "could not load {}: {:?}\n", path, error);
-        regs.x0 = 1;
-        return;
-    } else {
-        unreachable!();
-    }
+    let Err(error) = unsafe { userspace::load_program_from_path(path) };
+    log!(300; "could not load {}: {:?}\n", path, error);
+    regs.x0 = 1;
 }
 
 // returned in x0 when a directory could not be listed

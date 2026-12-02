@@ -14,7 +14,7 @@ use aarch64_cpu::{
     registers::{self, Readable, VBAR_EL1},
 };
 use core::{arch::asm, ops::ControlFlow, panic::PanicInfo};
-use driver::{uart0, videocore::framebuffer::Framebuffer};
+use driver::uart0;
 use heapless::format;
 
 use crate::{
@@ -105,7 +105,7 @@ fn kernel_main() -> ! {
     };
 }
 fn print_tree(fs: &Fat32, dir: &DirEntry, depth: usize) {
-    fs.read_dir(dir, |x| {
+    let listed = fs.read_dir(dir, |x| {
         for _ in 0..depth {
             log!(2; "  ");
         }
@@ -115,6 +115,9 @@ fn print_tree(fs: &Fat32, dir: &DirEntry, depth: usize) {
         }
         ControlFlow::<()>::Continue(())
     });
+    if let Err(error) = listed {
+        log!(200; "could not read directory {}: {:?}\n", dir.name(), error);
+    }
 }
 
 #[unsafe(no_mangle)]

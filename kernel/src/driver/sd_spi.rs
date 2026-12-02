@@ -1,6 +1,10 @@
-use crate::driver::timer;
-
-use crate::driver::spi::{spi_send_byte_sync, spi_write_bytes_sync, spi0_set_ta};
+use crate::driver::spi::spi_send_byte_sync;
+// only used for qemu, but we still need to compile it for the kernel
+#[cfg(not(feature = "qemu"))]
+use crate::driver::{
+    spi::{spi_write_bytes_sync, spi0_set_ta},
+    timer,
+};
 
 pub trait SDCommand {
     type ResponseType: SDResponse;
