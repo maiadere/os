@@ -97,6 +97,8 @@ pub unsafe fn load_program_from_path(path: &str) -> Result<Infallible, LoadError
         return Err(LoadError::ShortRead);
     }
 
+    init_buttons();
+
     unsafe { start_executing_el0() }
 }
 
