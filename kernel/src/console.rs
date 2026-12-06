@@ -1,13 +1,18 @@
 use heapless::{HistoryBuf, Vec};
 
-use crate::driver::videocore::framebuffer::{Color, Framebuffer};
+use crate::driver::{
+    uart0,
+    videocore::framebuffer::{Color, Framebuffer},
+};
+
+use gcapi::FramebufferBuffer;
 
 pub static mut CONSOLE: Console = Console {
     history: HistoryBuf::new(),
 };
 
 pub struct Console {
-    history: HistoryBuf<u8, 4096>,
+    history: HistoryBuf<u8, MAX_HISTORY>,
 }
 
 const FONT_ATLAS: &[u8] = include_bytes!("../assets/ubuntu_sans_mono");
@@ -17,6 +22,7 @@ const CHAR_SIZE: usize = CHAR_WIDTH * CHAR_HEIGHT;
 
 const MAX_LINE_CHARS: usize = 128;
 const MAX_LINES: usize = 32;
+const MAX_HISTORY: usize = 4096;
 
 #[macro_export]
 macro_rules! log {
@@ -33,9 +39,9 @@ macro_rules! log {
     }};
 }
 
-pub fn render(fb: &Framebuffer) {
+pub fn render(fb: &Framebuffer, buffer: FramebufferBuffer) {
     let console = unsafe { &mut *&raw mut crate::console::CONSOLE };
-    console.render(fb);
+    console.render(fb, buffer);
 }
 
 impl Console {
@@ -47,29 +53,36 @@ impl Console {
 
     pub fn write(&mut self, bytes: &[u8]) {
         for &b in bytes {
+            if b == 0x0c {
+                self.history.clear();
+                continue;
+            }
             self.history.write(b);
         }
     }
 
-    pub fn render(&self, fb: &Framebuffer) {
-        let max_line_chars: usize = fb.virt_res.0 as usize / CHAR_WIDTH;
-        let max_lines: usize = fb.virt_res.1 as usize / CHAR_HEIGHT;
+    pub fn render(&self, fb: &Framebuffer, buffer: FramebufferBuffer) {
+        let max_line_chars: usize = fb.phys_res.0 as usize / CHAR_WIDTH;
+        let max_lines: usize = fb.phys_res.1 as usize / CHAR_HEIGHT;
 
         let lines = self.render_lines(max_line_chars, max_lines);
 
-        fb.fill(Color::new(0.0, 0.0, 0.0));
+        fb.fill(Color::new(0.0, 0.0, 0.0), buffer);
 
         for (row, line) in lines.iter().rev().enumerate() {
             for (col, &c) in line.iter().enumerate() {
                 let x = CHAR_WIDTH * col;
                 let y = CHAR_HEIGHT * row;
-                Self::draw_char(fb, x, y, c);
+                Self::draw_char(fb, x, y, c, buffer);
             }
         }
     }
 
-    fn draw_char(fb: &Framebuffer, x: usize, y: usize, c: u8) {
+    fn draw_char(fb: &Framebuffer, x: usize, y: usize, c: u8, buffer: FramebufferBuffer) {
         let char_offset = c as usize * CHAR_SIZE;
+        if char_offset > FONT_ATLAS.len() {
+            return;
+        }
         let char_pixels = &FONT_ATLAS[char_offset..][..CHAR_SIZE];
 
         for (pixel_y, row) in char_pixels.chunks_exact(CHAR_WIDTH).enumerate() {
@@ -78,7 +91,7 @@ impl Console {
                 let y = (pixel_y + y) as u32;
                 let p = pixel as f32 / 255.0;
                 let color = Color::new(p, p, p);
-                fb.set_pixel(x, y, color);
+                fb.set_pixel(x, y, color, buffer);
             }
         }
     }
@@ -92,7 +105,9 @@ impl Console {
         let mut lines: Vec<Vec<u8, MAX_LINE_CHARS>, MAX_LINES> = Vec::new();
         lines.push(Vec::new());
 
-        for raw_line in self.history.split(|&b| b == b'\n').rev().take(max_lines) {
+        let mut history: Vec<u8, MAX_HISTORY> = self.history.oldest_ordered().cloned().collect();
+
+        for raw_line in history.split(|&b| b == b'\n').rev().take(max_lines) {
             for line in raw_line.chunks(max_line_chars).rev() {
                 if lines.push(line.iter().copied().collect()).is_err() {
                     return lines;
