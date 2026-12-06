@@ -1,5 +1,14 @@
 [workspace]
-members = ["boot", "gcapi", "kernel", "memory", "shell", "tools/mk-kernel8", "tools/qemu-gpio-input"]
+members = [
+    "boot",
+    "gcapi",
+    "graphics-demo",
+    "kernel",
+    "memory",
+    "shell",
+    "tools/mk-kernel8",
+    "tools/qemu-gpio-input",
+]
 resolver = "3"
 
 [profile.release]

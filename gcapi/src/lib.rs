@@ -30,6 +30,35 @@ impl DirEntryRecord {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+#[repr(C)]
+pub struct Framebuffer {
+    pub buf0: u32,
+    pub buf1: u32,
+    pub size: u32,
+    pub pitch: u32,
+    pub width: u32,
+    pub height: u32,
+    pub depth: u32,
+    pub order: u32,
+}
+
+/// Part of the framebuffer used for double buffering
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FramebufferBuffer {
+    Top,
+    Bottom,
+}
+
+impl FramebufferBuffer {
+    pub fn swap(&mut self) {
+        *self = match self {
+            FramebufferBuffer::Top => FramebufferBuffer::Bottom,
+            FramebufferBuffer::Bottom => FramebufferBuffer::Top,
+        }
+    }
+}
+
 /// ends the program, never returns
 pub fn exit() -> ! {
     unsafe { asm!("svc #0", options(noreturn, nostack)) }
@@ -106,6 +135,54 @@ pub fn list_dir(path: &str, out: &mut [DirEntryRecord]) -> Result<usize, ()> {
     }
 }
 
+/// renders console's text to the framebuffer
+pub fn render_console(buffer: FramebufferBuffer) {
+    let index = match buffer {
+        FramebufferBuffer::Top => 0,
+        FramebufferBuffer::Bottom => 1,
+    };
+    unsafe {
+        asm!(
+            "svc #7",
+            in("x0") index,
+            options(nostack, nomem, preserves_flags)
+        )
+    };
+}
+
+/// returns the framebuffer
+pub fn get_framebuffer() -> Option<Framebuffer> {
+    let res: u64;
+    let mut fb = Framebuffer::default();
+    unsafe {
+        asm!(
+            "svc #8",
+            in("x0") &mut fb as *mut Framebuffer,
+            lateout("x0") res,
+            options(nostack, preserves_flags)
+        )
+    };
+    if res == 0 { Some(fb) } else { None }
+}
+
+/// shows selected buffer
+pub fn show_buffer(buffer: FramebufferBuffer) -> Result<(), ()> {
+    let res: u64;
+    let index = match buffer {
+        FramebufferBuffer::Top => 0,
+        FramebufferBuffer::Bottom => 1,
+    };
+    unsafe {
+        asm!(
+            "svc #9",
+            in("x0") index,
+            lateout("x0") res,
+            options(nostack, nomem, preserves_flags)
+        )
+    };
+    if res == 0 { Ok(()) } else { Err(()) }
+}
+
 unsafe extern "C" {
     static mut __bss_start: u8;
     static mut __bss_end: u8;
@@ -130,8 +207,10 @@ unsafe extern "Rust" {
 #[unsafe(naked)]
 extern "C" fn _start() -> ! {
     naked_asm!(
-        "ldr x0, __bss_start",
-        "ldr x1, __bss_end",
+        "adrp x0, __bss_start",
+        "add x0, x0, :lo12:__bss_start",
+        "adrp x1, __bss_end",
+        "add x1, x1, :lo12:__bss_end",
         "2:",
         "cmp x0, x1",
         "beq 3f",

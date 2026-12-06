@@ -21,11 +21,14 @@ use crate::{
     driver::{
         sd_spi::{self, parse_mbr},
         spi,
-        videocore::mailbox::{
-            PropertyTag, mailbox_property_send,
-            property::{
-                GET_ARM_MEMORY, GET_BOARD_MAC_ADDRESS, GET_BOARD_MODEL, GET_BOARD_SERIAL,
-                GET_CLOCK_RATE_MEASURED, GET_VC_MEMORY,
+        videocore::{
+            framebuffer,
+            mailbox::{
+                PropertyTag, mailbox_property_send,
+                property::{
+                    GET_ARM_MEMORY, GET_BOARD_MAC_ADDRESS, GET_BOARD_MODEL, GET_BOARD_SERIAL,
+                    GET_CLOCK_RATE_MEASURED, GET_VC_MEMORY,
+                },
             },
         },
     },
@@ -40,16 +43,14 @@ fn kernel_main() -> ! {
         memory::mmu::post_boot_mappings();
     }
 
-    // let fb = Framebuffer::init(1024, 600, 32, 1).unwrap();
-    //
-    // log!(750; "{}\n", include_str!("../assets/logo.txt"));
+    let fb = framebuffer::init(1024, 600, 32, 1).unwrap();
 
     // at this point the exceptions, uart printing and virtual memory are set up
     log!(100; "Running kernel_main at address {:p}\n", kernel_main as *const ());
     log!(20; "Current EL: {}\n", ((&registers::CurrentEL).get()) >> 2);
     log!(100; "Address in vbar_el1: {:p}\n", VBAR_EL1.get() as *const ());
     log!(100; "Current stack pointer: {:p}\n", registers::SP.get() as *const ());
-    // log!(100; "Framebuffer address: {:p}\n", fb.addr as *const ());
+    log!(100; "Framebuffer address: {:p}\n", fb.addr as *const ());
 
     log!(100; "Board model: {}\n", mailbox_property_send(PropertyTag::new(GET_BOARD_MODEL, 0u32))
         .unwrap()
@@ -80,7 +81,7 @@ fn kernel_main() -> ! {
         .value;
     log!(100; "Measured clock rate: {:.2}GHz\n\n", clock_rate.1 as f64 / 1e9);
 
-    // console::render(&fb);
+    log!(1000; "Framebuffer: {:?}\n", fb);
 
     unsafe { spi::initialize_spi0() };
     unsafe { sd_spi::initalize_sd_spi().unwrap() };

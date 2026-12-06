@@ -9,7 +9,9 @@ use heapless::CString;
 use heapless::String;
 use heapless::{Vec, format};
 
+use crate::console;
 use crate::driver::uart0;
+use crate::driver::videocore;
 use crate::fat32;
 use crate::log;
 use crate::userspace;
@@ -69,6 +71,9 @@ const SYS_DUMP_REGISTERS: u64 = 3;
 const SYS_READ_BUTTONS: u64 = 4;
 const SYS_LOAD_PROGRAM: u64 = 5;
 const SYS_LIST_DIR: u64 = 6;
+const SYS_RENDER_CONSOLE: u64 = 7;
+const SYS_GET_FRAMEBUFFER: u64 = 8;
+const SYS_SHOW_BUFFER: u64 = 9;
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut SavedRegisters) {
@@ -86,6 +91,9 @@ unsafe extern "C" fn _synchronous_userspace_exception(register_contents: *mut Sa
             SYS_READ_BUTTONS => return sys_read_buttons(regs),
             SYS_LOAD_PROGRAM => return sys_load_program_from_path(regs),
             SYS_LIST_DIR => return sys_list_dir(regs),
+            SYS_RENDER_CONSOLE => return sys_render_console(regs),
+            SYS_GET_FRAMEBUFFER => return sys_get_framebuffer(regs),
+            SYS_SHOW_BUFFER => return sys_show_buffer(regs),
             _ => {
                 log!(100; "svc called with unsupported value, exiting process\n");
             }
@@ -355,6 +363,90 @@ fn sys_read_buttons(regs: &mut SavedRegisters) {
         }
     }
     regs.x0 = pressed;
+}
+
+/// render_console:
+/// x0: buffer index
+/// renders console's text to the framebuffer
+fn sys_render_console(regs: &mut SavedRegisters) {
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized\n");
+        return;
+    };
+    let buffer = match regs.x0 {
+        0 => gcapi::FramebufferBuffer::Top,
+        1 => gcapi::FramebufferBuffer::Bottom,
+        _ => {
+            log!(100; "invalid buffer index\n");
+            return;
+        }
+    };
+    console::render(&fb, buffer);
+}
+
+/// get_framebuffer:
+/// x0: pointer to a buffer of Framebuffer
+/// writes framebuffer's data to a struct
+/// returns 0 on success, otherwise it returns non zero value and logs the error
+fn sys_get_framebuffer(regs: &mut SavedRegisters) {
+    let addr = regs.x0 as usize;
+    let count = size_of::<gcapi::Framebuffer>();
+
+    let start: *const u8 = ptr::with_exposed_provenance(addr);
+    let end: *const u8 = ptr::with_exposed_provenance(addr + count);
+
+    if !check_userspace_pointer(start) || !check_userspace_pointer(end) {
+        log!(100; "userspace provided pointers are invalid\n");
+        regs.x0 = 1;
+        return;
+    }
+
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized\n");
+        regs.x0 = 2;
+        return;
+    };
+
+    let fb = gcapi::Framebuffer {
+        buf0: memory::mmu::USER_FRAMEBUFFER_ADDR as u32,
+        buf1: memory::mmu::USER_FRAMEBUFFER_ADDR as u32 + fb.phys_res.1 * fb.pitch,
+        size: fb.size,
+        pitch: fb.pitch,
+        width: fb.phys_res.0,
+        height: fb.phys_res.1,
+        depth: fb.depth,
+        order: fb.order,
+    };
+
+    unsafe {
+        ptr::with_exposed_provenance_mut::<gcapi::Framebuffer>(addr).write_unaligned(fb);
+    }
+    regs.x0 = 0;
+}
+
+/// show_buffer:
+/// x0: buffer index
+/// changes framebuffer's virtual offset to show selected buffer
+/// returns 0 on success, otherwise it returns non zero value
+fn sys_show_buffer(regs: &mut SavedRegisters) {
+    let Some(fb) = videocore::framebuffer::get() else {
+        log!(100; "framebuffer is not initialized\n");
+        regs.x0 = 1;
+        return;
+    };
+    let buffer = match regs.x0 {
+        0 => gcapi::FramebufferBuffer::Top,
+        1 => gcapi::FramebufferBuffer::Bottom,
+        _ => {
+            log!(100; "invalid buffer index\n");
+            regs.x0 = 2;
+            return;
+        }
+    };
+    match fb.show_buffer(buffer) {
+        Ok(_) => regs.x0 = 0,
+        Err(_) => regs.x0 = 3,
+    }
 }
 
 #[unsafe(no_mangle)]
