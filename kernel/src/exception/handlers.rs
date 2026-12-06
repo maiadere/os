@@ -401,11 +401,9 @@ fn sys_get_framebuffer(regs: &mut SavedRegisters) {
         return;
     };
 
-    let top_addr = memory::mmu::USER_FRAMEBUFFER_ADDR as u32;
-    let bottom_addr = top_addr + fb.phys_res.1 * fb.pitch;
-
     let fb = gcapi::Framebuffer {
-        addr: (top_addr, bottom_addr),
+        buf0: memory::mmu::USER_FRAMEBUFFER_ADDR as u32,
+        buf1: memory::mmu::USER_FRAMEBUFFER_ADDR as u32 + fb.phys_res.1 * fb.pitch,
         size: fb.size,
         pitch: fb.pitch,
         width: fb.phys_res.0,
@@ -427,6 +425,7 @@ fn sys_get_framebuffer(regs: &mut SavedRegisters) {
 fn sys_show_buffer(regs: &mut SavedRegisters) {
     let Some(fb) = videocore::framebuffer::get() else {
         log!(100; "framebuffer is not initialized\n");
+        regs.x0 = 1;
         return;
     };
     let buffer = match regs.x0 {
@@ -434,13 +433,13 @@ fn sys_show_buffer(regs: &mut SavedRegisters) {
         1 => gcapi::FramebufferBuffer::Bottom,
         _ => {
             log!(100; "invalid buffer index\n");
-            regs.x0 = 1;
+            regs.x0 = 2;
             return;
         }
     };
     match fb.show_buffer(buffer) {
         Ok(_) => regs.x0 = 0,
-        Err(_) => regs.x0 = 2,
+        Err(_) => regs.x0 = 3,
     }
 }
 

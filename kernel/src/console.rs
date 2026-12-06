@@ -62,8 +62,8 @@ impl Console {
     }
 
     pub fn render(&self, fb: &Framebuffer, buffer: FramebufferBuffer) {
-        let max_line_chars: usize = fb.virt_res.0 as usize / CHAR_WIDTH;
-        let max_lines: usize = fb.virt_res.1 as usize / CHAR_HEIGHT;
+        let max_line_chars: usize = fb.phys_res.0 as usize / CHAR_WIDTH;
+        let max_lines: usize = fb.phys_res.1 as usize / CHAR_HEIGHT;
 
         let lines = self.render_lines(max_line_chars, max_lines);
 

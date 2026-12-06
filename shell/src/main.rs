@@ -254,8 +254,8 @@ fn main() {
         for y in 0..fb.height {
             for x in 0..fb.width {
                 let p = match buffer {
-                    FramebufferBuffer::Top => fb.addr.0,
-                    FramebufferBuffer::Bottom => fb.addr.1,
+                    FramebufferBuffer::Top => fb.buf0,
+                    FramebufferBuffer::Bottom => fb.buf1,
                 };
                 let p = p + y * fb.pitch + x * (fb.depth / 8);
                 let p = core::ptr::with_exposed_provenance_mut::<u32>(p as usize);

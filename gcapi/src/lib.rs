@@ -33,7 +33,8 @@ impl DirEntryRecord {
 #[derive(Debug, Clone, Default)]
 #[repr(C)]
 pub struct Framebuffer {
-    pub addr: (u32, u32),
+    pub buf0: u32,
+    pub buf1: u32,
     pub size: u32,
     pub pitch: u32,
     pub width: u32,
