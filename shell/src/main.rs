@@ -250,24 +250,6 @@ fn main() {
 
     let mut buffer = FramebufferBuffer::Bottom;
 
-    for color in [0x00_00_00_ff, 0x00_00_ff_00, 0x00_ff_00_00] {
-        for y in 0..fb.height {
-            for x in 0..fb.width {
-                let p = match buffer {
-                    FramebufferBuffer::Top => fb.buf0,
-                    FramebufferBuffer::Bottom => fb.buf1,
-                };
-                let p = p + y * fb.pitch + x * (fb.depth / 8);
-                let p = core::ptr::with_exposed_provenance_mut::<u32>(p as usize);
-                unsafe { p.write(color) };
-            }
-        }
-
-        show_buffer(buffer);
-        buffer.swap();
-        delay_ms(1000);
-    }
-
     // the rows live here rather than in a static, as a program's bss is not zeroed for it
     let mut rows: Vec<Row, MAX_ROWS> = Vec::new();
     browse(&mut rows, &mut buffer);
